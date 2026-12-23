@@ -175,7 +175,7 @@
 
     <div class="picture" id="picture">🍎</div>
     <div class="word" id="word">りんご</div>
-    <p class="instruction">うすい文字を ゆっくり なぞってね</p>
+    <p class="instruction" id="instruction">うすい文字を ゆっくり なぞってね</p>
 
     <div class="writing-area" id="writingArea">
       <canvas id="guide"></canvas>
@@ -216,7 +216,7 @@
 
       <label>
         <input type="radio" name="level" value="5">
-        レベル5：せいかくに かこう
+        レベル5：かきじゅんどおりに せいかくに かこう
       </label>
 
       <button class="next" onclick="closeSettings()">きめたよ！</button>
@@ -224,11 +224,6 @@
   </div>
 
   <div class="success" id="success">
-    <div class="maru">〇</div>
-    <div class="success-text">よくできたね！</div>
-    <button class="next" onclick="closeSuccess()" style="margin-top:24px">つづける</button>
-  </div>
- 
     <div class="maru">〇</div>
     <div class="success-text">よくできたね！</div>
     <button class="next" onclick="closeSuccess()" style="margin-top:24px">つづける</button>
@@ -300,23 +295,61 @@ const letters = [
   { letter: "ぱ", word: "ぱんだ", picture: "🐼" }
 ];
 
-    // 文字ごとの判定用データ
-// 「い」の2本の線を、それぞれ別々に登録する
-const strokeGuides = {
-  "い": [
-    [
-      { x: 0.38, y: 0.30 },
-      { x: 0.36, y: 0.42 },
-      { x: 0.34, y: 0.54 },
-      { x: 0.32, y: 0.64 }
-    ],
-    [
-      { x: 0.62, y: 0.43 },
-      { x: 0.60, y: 0.52 },
-      { x: 0.57, y: 0.61 },
-      { x: 0.54, y: 0.68 }
-    ]
-  ]
+    // レベル5用の書き順データ
+// 「|」で1画ずつ区切り、各画の最初の座標が「書き始め」の位置。
+// 座標は「左から%,上から%」（文字の見えている範囲を 0〜100 とする）
+const strokeData = {
+  "あ": "5,18 45,18 86,14|40,4 36,40 37,65 42,90|72,28 58,62 30,86 6,82 14,52 50,38 88,48 92,76 58,95",
+  "い": "6,4 7,50 28,94 47,64|74,7 88,38 95,75",
+  "う": "23,5 55,8 85,10|3,40 55,32 91,50 80,80 26,95",
+  "え": "25,5 50,8 73,10|10,37 72,32 40,65 5,96 45,64 60,80 75,94 98,92",
+  "お": "4,26 30,27 58,21|31,4 31,45 31,85 20,94 5,80 30,54 65,50 85,72 50,95|70,17 95,34",
+  "か": "3,33 50,29 62,50 54,90 32,93|36,4 26,50 6,97|76,17 95,58",
+  "き": "4,17 45,19 89,13|3,42 45,43 97,36|51,4 65,40 85,68|15,63 8,78 25,93 80,93",
+  "く": "87,5 45,28 5,48 45,70 92,96",
+  "け": "11,4 5,50 11,92 21,57|36,29 65,30 97,27|75,4 75,55 50,96",
+  "こ": "12,6 50,8 88,6|9,56 8,80 40,94 97,87",
+  "さ": "4,25 50,26 97,19|54,4 70,38 88,62|16,58 10,78 30,95 83,92",
+  "し": "8,4 6,70 30,95 65,90 94,70",
+  "す": "4,22 50,20 97,19|58,4 59,45 45,70 30,54 45,38 62,55 55,82 28,95",
+  "せ": "4,39 50,34 97,30|74,4 73,50 68,65 55,64|29,8 29,75 45,95 85,92",
+  "そ": "23,8 78,4 50,28 20,48 97,43 60,48 38,72 50,92 80,95",
+  "た": "4,25 30,26 60,20|36,4 26,50 8,96|56,42 95,42|52,69 50,82 65,94 97,90",
+  "ち": "4,20 45,22 88,16|37,4 28,45 16,70 50,49 90,58 88,84 60,95 32,94",
+  "つ": "4,27 55,7 95,40 80,78 34,94",
+  "て": "4,14 50,9 97,5 60,20 42,55 55,85 86,94",
+  "と": "14,5 34,42|91,18 35,46 7,72 35,94 97,91",
+  "な": "4,24 30,24 55,19|38,4 28,42 5,75|70,20 95,36|66,40 67,75 50,95 32,82 50,70 75,72 93,86",
+  "に": "13,4 5,50 10,96 20,60|45,16 93,16|43,64 42,82 65,91 97,87",
+  "ぬ": "11,15 20,50 33,75|53,4 46,55 15,93 5,70 25,34 60,21 86,50 78,85 62,96 52,82 65,71 82,78 96,92",
+  "ね": "31,4 28,50 27,96|5,27 34,23 5,81 40,32 65,21 86,50 82,80 65,93 50,80 65,67 80,74 96,87",
+  "の": "52,8 42,55 22,85 6,58 25,16 60,6 94,40 88,78 53,95",
+  "は": "11,4 5,50 10,94 20,61|37,27 65,28 94,24|70,4 72,60 70,86 54,94 36,80 54,67 78,72 96,86",
+  "ひ": "3,12 42,5 16,40 14,82 40,94 70,82 75,40 70,4 82,38 96,58",
+  "ふ": "38,4 65,20 54,31|39,41 60,72 57,93 32,92|30,64 4,89|78,52 95,89",
+  "へ": "4,65 25,32 40,8 60,38 95,92",
+  "ほ": "11,4 5,50 10,95 20,60|40,10 92,9|38,39 95,37|69,14 70,65 68,88 54,94 37,80 54,68 78,74 96,88",
+  "ま": "4,17 50,19 94,16|3,43 50,44 95,41|50,4 51,60 52,86 30,95 6,82 30,69 65,71 96,88",
+  "み": "20,8 58,5 40,55 18,83 5,68 30,43 60,45 95,68|84,30 78,70 52,96",
+  "む": "4,21 30,21 55,16|28,4 29,45 28,70 12,76 6,58 22,42 32,55 24,85 50,95 82,90 84,65|74,15 95,37",
+  "め": "16,9 28,48 50,79|66,4 50,60 15,85 6,60 28,30 60,22 94,50 85,85 54,95",
+  "も": "38,4 33,50 32,80 60,95 92,80 80,48|4,22 35,26 66,24|3,51 33,55 66,54",
+  "や": "4,49 45,32 80,24 95,42 75,60 56,56|45,4 60,18|17,13 38,50 53,96",
+  "ゆ": "9,12 5,50 9,76 20,42 65,20 95,48 70,76 45,72 29,58|54,4 59,50 34,95",
+  "よ": "60,29 95,26|50,4 53,60 50,88 30,95 6,82 30,65 65,69 96,89",
+  "ら": "23,5 50,9 78,14|13,24 7,68 50,47 92,55 90,80 60,94 21,94",
+  "り": "13,4 6,40 8,64|75,10 93,45 75,82 24,95",
+  "る": "19,8 80,4 45,30 5,66 55,42 95,65 75,92 45,95 30,80 45,70 60,74 68,88",
+  "れ": "31,4 28,50 27,96|5,27 34,23 5,81 40,32 65,22 76,40 73,80 82,92 97,82",
+  "ろ": "19,8 80,4 45,30 5,66 55,42 95,65 80,90 30,94",
+  "わ": "32,4 29,50 28,96|5,27 36,22 5,81 40,37 70,28 94,50 85,80 57,91",
+  "を": "5,18 40,19 80,15|42,4 30,35 5,62 35,43 55,44 63,55 63,77|97,38 50,57 28,80 50,95 90,93",
+  "ん": "49,4 28,45 5,97 38,49 55,55 58,88 75,94 96,64",
+  "が": "3,37 45,34 61,48 52,92 31,93|35,9 26,55 6,97|74,24 93,63|76,6 84,21|88,2 96,16",
+  "ざ": "3,30 50,32 84,25|47,10 60,40 75,65|14,61 9,80 25,94 72,93|73,7 82,20|87,2 96,16",
+  "だ": "4,25 30,26 56,20|33,4 26,50 8,96|52,42 89,42|47,69 47,84 60,94 91,91|76,7 83,22|88,2 96,17",
+  "ば": "11,9 5,55 9,95 18,64|34,32 65,33 89,30|67,9 69,60 67,88 52,95 34,82 50,69 75,73 92,87|79,5 86,20|91,2 96,16",
+  "ぱ": "11,11 5,55 9,95 18,64|34,33 65,34 89,31|66,11 68,60 66,88 52,95 34,82 50,70 75,74 92,87|88,21 78,12 88,2 98,12 88,21",
 };
 
     const guide = document.getElementById("guide");
@@ -354,6 +387,8 @@ function closeSettings() {
       "hiraganaDifficultyLevel",
       String(difficultyLevel)
     );
+
+    clearWriting();
   }
 
   document.getElementById("settingsOverlay").classList.remove("show");
@@ -363,6 +398,10 @@ function closeSettings() {
     let drawing = false;
     let points = [];
     let checked = false;
+    let activePointerId = null; // いま書いている指（最初にタッチした指）
+    let strokes = [];           // レベル5：この文字の書き順データ（画面上の座標）
+    let doneStrokes = [];       // レベル5：正しく書けた線（0〜1の割合で保存）
+    let hintUntil = 0;          // レベル5：書き始めの点を強調する終了時刻
 
     function setupCanvases() {
       const rect = area.getBoundingClientRect();
@@ -378,6 +417,11 @@ function closeSettings() {
       guideCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawGuide();
+      redrawInk();
+    }
+
+    function isStrokeOrderMode() {
+      return difficultyLevel === 5;
     }
 
     function drawGuide() {
@@ -389,6 +433,153 @@ function closeSettings() {
       guideCtx.textAlign = "center";
       guideCtx.textBaseline = "middle";
       guideCtx.fillText(letters[currentIndex].letter, w / 2, h / 2 + 4);
+
+      if (isStrokeOrderMode()) {
+        buildStrokes(w, h);
+        drawStartPoints(w);
+      }
+    }
+
+    // 書き順データを、実際に表示されている文字の位置と大きさに合わせる
+    function buildStrokes(w, h) {
+      const letter = letters[currentIndex].letter;
+      const m = guideCtx.measureText(letter);
+      const left = w / 2 - m.actualBoundingBoxLeft;
+      const top = h / 2 + 4 - m.actualBoundingBoxAscent;
+      const width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+      const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+
+      strokes = strokeData[letter].split("|").map(stroke =>
+        stroke.split(" ").map(pair => {
+          const [x, y] = pair.split(",").map(Number);
+          return { x: left + width * x / 100, y: top + height * y / 100 };
+        })
+      );
+    }
+
+    // ①②③… の書き始めの点を描く（いま書く番号だけ濃く大きく）
+    function drawStartPoints(w) {
+      const current = doneStrokes.length;
+      const hinting = performance.now() < hintUntil;
+
+      for (let i = strokes.length - 1; i >= current; i--) {
+        const p = strokes[i][0];
+        const isCurrent = i === current;
+        const radius = w * (isCurrent ? 0.034 : 0.026);
+
+        guideCtx.save();
+        if (isCurrent && hinting) {
+          guideCtx.beginPath();
+          guideCtx.arc(p.x, p.y, radius * 1.9, 0, Math.PI * 2);
+          guideCtx.fillStyle = "#f6c65b99";
+          guideCtx.fill();
+        }
+        guideCtx.beginPath();
+        guideCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        guideCtx.fillStyle = isCurrent ? "#e0604c" : "#b9c9bb";
+        guideCtx.fill();
+        guideCtx.fillStyle = "white";
+        guideCtx.font = `bold ${Math.round(radius * 1.4)}px sans-serif`;
+        guideCtx.fillText(String(i + 1), p.x, p.y + radius * 0.1);
+        guideCtx.restore();
+      }
+    }
+
+    function distance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    // 点 p と、線分 a-b の距離（速く書いて点がとんでも判定できるように）
+    function distanceToSegment(p, a, b) {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len2 = dx * dx + dy * dy;
+      if (!len2) return distance(p, a);
+      const t = Math.max(0, Math.min(1,
+        ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+      return distance(p, { x: a.x + dx * t, y: a.y + dy * t });
+    }
+
+    // いま書く番号の点から書き始めているか
+    function isCorrectStart(p) {
+      const w = area.clientWidth;
+      const current = doneStrokes.length;
+      const stroke = strokes[current];
+      const start = stroke[0];
+      const end = stroke[stroke.length - 1];
+      const d = distance(p, start);
+
+      if (d > w * 0.09) return false;
+      // 別の番号の点の方が近い
+      if (strokes.some((s, i) => i > current && distance(p, s[0]) < d)) return false;
+      // 線の終わり側の方が近い（ぱ の丸のように始点＝終点の線は除く）
+      if (distance(start, end) > w * 0.03 && distance(p, end) < d) return false;
+      return true;
+    }
+
+    // お手本の線を、始めから終わりまで順番に通ったか
+    function followedStroke(stroke) {
+      const w = area.clientWidth;
+      let length = 0;
+      for (let i = 1; i < stroke.length; i++) length += distance(stroke[i - 1], stroke[i]);
+      const tolerance = Math.min(w * 0.1, length * 0.45);
+
+      let next = 0;
+      for (let i = 0; i < points.length && next < stroke.length; i++) {
+        const from = points[Math.max(0, i - 1)];
+        while (next < stroke.length &&
+               distanceToSegment(stroke[next], from, points[i]) <= tolerance) next++;
+      }
+      return next === stroke.length;
+    }
+
+    function showStartHint(text) {
+      document.getElementById("message").textContent = text;
+      hintUntil = performance.now() + 900;
+      drawGuide();
+      setTimeout(drawGuide, 950);
+    }
+
+    // 正しく書けた線だけを描き直す（まちがえた線は消える）
+    function redrawInk() {
+      const w = area.clientWidth;
+      const h = area.clientHeight;
+      inkCtx.clearRect(0, 0, ink.width, ink.height);
+      inkCtx.lineWidth = 10;
+      inkCtx.lineCap = "round";
+      inkCtx.lineJoin = "round";
+      inkCtx.strokeStyle = "#e9a08e";
+      doneStrokes.forEach(line => {
+        inkCtx.beginPath();
+        line.forEach((p, i) => inkCtx[i ? "lineTo" : "moveTo"](p.x * w, p.y * h));
+        inkCtx.stroke();
+      });
+      inkCtx.beginPath();
+    }
+
+    function checkStroke() {
+      const w = area.clientWidth;
+      const h = area.clientHeight;
+      const number = doneStrokes.length + 1;
+
+      if (!followedStroke(strokes[number - 1])) {
+        redrawInk();
+        showStartHint(`おしい！ ${number}ばんの せんを もういちど かこう`);
+        return;
+      }
+
+      doneStrokes.push(points.map(p => ({ x: p.x / w, y: p.y / h })));
+      hintUntil = 0;
+      drawGuide();
+
+      if (doneStrokes.length === strokes.length) {
+        checked = true;
+        document.getElementById("message").textContent = "できたね！";
+        document.getElementById("success").classList.add("show");
+      } else {
+        document.getElementById("message").textContent =
+          `いいね！ つぎは ${number + 1}ばん`;
+      }
     }
 
     function position(event) {
@@ -399,17 +590,26 @@ function closeSettings() {
     function startDrawing(event) {
       if (checked) return;
       event.preventDefault();
-      drawing = true;
-      points = [];
+      // すでに別の指で書いているときは、あとからのタッチを無視する
+      if (activePointerId !== null) return;
+      activePointerId = event.pointerId;
       ink.setPointerCapture(event.pointerId);
       const p = position(event);
+
+      if (isStrokeOrderMode() && !isCorrectStart(p)) {
+        showStartHint(`${doneStrokes.length + 1}ばんの まるから かきはじめよう`);
+        return;
+      }
+
+      drawing = true;
+      points = [];
       points.push(p);
       inkCtx.beginPath();
       inkCtx.moveTo(p.x, p.y);
     }
 
     function draw(event) {
-      if (!drawing || checked) return;
+      if (!drawing || checked || event.pointerId !== activePointerId) return;
       event.preventDefault();
       const p = position(event);
       points.push(p);
@@ -423,11 +623,14 @@ function closeSettings() {
       inkCtx.moveTo(p.x, p.y);
     }
 
-    function stopDrawing() {
+    function stopDrawing(event) {
+      if (event.pointerId !== activePointerId) return;
+      activePointerId = null;
       if (!drawing) return;
       drawing = false;
       inkCtx.beginPath();
-      checkWriting();
+      if (isStrokeOrderMode()) checkStroke();
+      else checkWriting();
     }
 
     function checkWriting() {
@@ -456,9 +659,19 @@ function closeSettings() {
 
     function clearWriting() {
       checked = false;
+      drawing = false;
       points = [];
-      inkCtx.clearRect(0, 0, ink.width, ink.height);
-      document.getElementById("message").textContent = "文字の上を なぞってみよう";
+      doneStrokes = [];
+      hintUntil = 0;
+      redrawInk();
+      drawGuide();
+      const orderMode = isStrokeOrderMode();
+      document.getElementById("instruction").textContent = orderMode
+        ? "すうじの まるから じゅんばんに なぞってね"
+        : "うすい文字を ゆっくり なぞってね";
+      document.getElementById("message").textContent = orderMode
+        ? "1ばんの まるから かいてみよう"
+        : "文字の上を なぞってみよう";
       document.getElementById("success").classList.remove("show");
     }
 
@@ -472,15 +685,16 @@ function closeSettings() {
       document.getElementById("picture").textContent = item.picture;
       document.getElementById("word").textContent = item.word;
       clearWriting();
-      drawGuide();
     }
 
     ink.addEventListener("pointerdown", startDrawing);
     ink.addEventListener("pointermove", draw);
     ink.addEventListener("pointerup", stopDrawing);
     ink.addEventListener("pointercancel", stopDrawing);
+    ink.addEventListener("lostpointercapture", stopDrawing);
     window.addEventListener("resize", setupCanvases);
     setupCanvases();
+    clearWriting();
   </script>
 </body>
 </html>
